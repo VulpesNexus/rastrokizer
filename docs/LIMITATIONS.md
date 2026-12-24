@@ -2,7 +2,7 @@
 
 This lists everything Rastrokizer does not reproduce exactly, and says where each difference or refusal comes from. Each divergence was measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, in Photoshop 27.9.1.
 
-## The one irreducible divergence: the antialiased edge band
+## The antialiased edge band
 
 Everywhere the content's own edge is antialiased and the group is not fully opaque there, the converted layer can differ from the live render by at most 84/255 in the tests, on a band one pixel wide, right where the content meets the stroke. Apart from the tint and the Dissolve noise described below, this is the only difference that survives when the input is otherwise in scope.
 
@@ -16,23 +16,17 @@ O = a*G + (1 - a)*R
 
 where `a` is the content's own coverage at that pixel, `G` is the color the group's content composites to there, and `R` is the color the stroke composites to just outside the content. Fitting this against the measured live pixels reproduces them to under 1/255 across seventeen configurations (Pass Through and Normal groups; group opacity 1, 25, 50, 75, and 99; fill 0, 50, and 99; Multiply, Screen, Overlay, and Hue; stroke opacity 1, 50, and 99; shallow and deep knockout). No blend-mode formula appears in the partition itself — the point is the *weight*. Photoshop composites the content and the stroke into a single buffer and antialiases their shared boundary with one coverage value `a`.
 
-Once the stroke is a separate layer below the group, the group composites over the ring rather than over the backdrop, so the same edge pixel becomes
+Once the stroke is a separate layer below the group, the group composites over that layer instead of over the backdrop. For a Pass Through or Normal group without knockout, whose opacity times fill is `v`, the edge pixel then matches the live render only if the stroke layer covers this share of it:
 
 ```
-a*(group over R) + (1 - a)*R
+s = (1 - a) / (1 - a*v)
 ```
 
-and the difference from the live render is
+At 100 % opacity and fill, that share is 1 up to the point where the content covers the stroke, which is the solid shape the script uses, so those groups are pixel-exact. When opacity or fill is at 75 % or below, the script subtracts the content's alpha from the shape, which leaves too little of the stroke at the join. With a stroke below 100 % opacity, the solid shape keeps too much there. In the other group modes, the right share also depends on the colors of the content, the stroke, and the backdrop.
 
-```
-a*((group over B) - (group over R))
-```
+### Could it be smaller?
 
-where `B` is the backdrop. That term is zero only where the group is fully opaque at the pixel — where the content covers, so none of the ring shows through underneath. That is precisely the measured behavior: a Pass Through or Normal group at 100 % opacity and fill is pixel-exact, and other groups can show the one-pixel band or the tint described below.
-
-### Why it is irreducible, not just imperfect
-
-The lost quantity is the *joint* coverage of the content and the stroke at their shared boundary, which a single buffer holds once and two separate layers cannot reconstruct from their two independent alphas. This was tested directly: harvesting Photoshop's own native stroke pixels — its exact stroke color and alpha, not a solid recolor — leaves the identical band. The error is therefore topological, a consequence of splitting one composite into two layers, not a coverage-reconstruction deficiency that a sharper stroke could fix. The only construction with no band is one where Photoshop composites the content and the stroke in a single buffer, which is exactly the live style on the group — the thing being moved off.
+For Pass Through and Normal groups, yes. Computed from the exported test images, a layer with the share above matches the live render to within 1/255 at 1, 50, and 99 % opacity and at 0, 50, and 99 % fill. The script does not build such a layer in general, so the band is a limit of its construction, not of Photoshop. For the other group modes, no construction that works for every color is known.
 
 ### How large it gets
 

@@ -45,10 +45,7 @@
  *                  (some measured 0 px with black content), group opacity or fill at 75 or
  *                  below, knockout, and a stroke at less than 100% opacity.  It widens to the whole
  *                  silhouette when the content is itself partial-alpha everywhere (a gradient
- *                  ramp).  This band is irreducible for a stroke on its own layer: the live
- *                  render composites the content and stroke in one buffer and antialiases their
- *                  shared boundary with a single coverage, while two layers composite it twice.
- *                  See docs/LIMITATIONS.md.
+ *                  ramp).  See docs/LIMITATIONS.md for where it comes from.
  *   faint tint     the stroke's color over the whole content of a Pass Through / Normal group
  *                  between 75 and 100 opacity or fill: up to 3/255 at 99, 35/255 at 80.
  *   noise          a Dissolve group differs on scattered pixels.

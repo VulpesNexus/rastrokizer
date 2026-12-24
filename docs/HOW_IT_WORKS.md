@@ -16,4 +16,4 @@ Step 4 does not use *Clear Layer Style* on the group. *Clear Layer Style* resets
 - A group's Outer Stroke is rendered *outside* the group's blend mode and fill, but not outside its opacity. A Screen group still shows the stroke in its own color, at half strength when the group is at 50 % opacity. So the separated stroke layer must sit below the group, at Normal, carrying the stroke's own effect blend mode — not inside the group, where the group's mode would change it and the group's opacity would be applied twice. Its pixels already carry that opacity, because *Paste Layer Style* copies it onto the merged layer.
 - *Clear Layer Style* resets opacity, fill, and knockout. That reset is wanted on the merge copy and unwanted on the group, which is the whole reason the group's stroke is removed by the empty-slot write instead.
 
-For where this construction diverges from the live render, and why those differences are Photoshop's and not the construction's, see [LIMITATIONS.md](LIMITATIONS.md).
+For where this construction diverges from the live render, and why, see [LIMITATIONS.md](LIMITATIONS.md).
