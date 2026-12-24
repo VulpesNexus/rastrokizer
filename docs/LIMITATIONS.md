@@ -1,10 +1,10 @@
 # Known limitations
 
-This lists everything Rastrokizer does not reproduce exactly, and for each one shows that the cause is a property of Photoshop's compositing or a deliberate scope choice with an exact alternative — not an unexplored corner. Each divergence was measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, in Photoshop 27.9.1.
+This lists everything Rastrokizer does not reproduce exactly, and says where each difference or refusal comes from. Each divergence was measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, in Photoshop 27.9.1.
 
 ## The one irreducible divergence: the antialiased edge band
 
-Everywhere the content's own edge is antialiased and the group is not fully opaque there, the converted layer can differ from the live render by at most about 68/255, on a band one pixel wide, right where the content meets the stroke. This is the only difference that survives when the input is otherwise in scope, and it cannot be removed by any better construction.
+Everywhere the content's own edge is antialiased and the group is not fully opaque there, the converted layer can differ from the live render by at most 84/255 in the tests, on a band one pixel wide, right where the content meets the stroke. Apart from the tint and the Dissolve noise described below, this is the only difference that survives when the input is otherwise in scope.
 
 ### Why it happens
 
@@ -28,7 +28,7 @@ and the difference from the live render is
 a*((group over B) - (group over R))
 ```
 
-where `B` is the backdrop. That term is zero only where the group is fully opaque at the pixel — where the content covers, so none of the ring shows through underneath. That is precisely the measured behavior: a Pass Through or Normal group at 100 % opacity and fill is pixel-exact, and any reduced-opacity, reduced-fill, or non-occluding-mode group shows the one-pixel band.
+where `B` is the backdrop. That term is zero only where the group is fully opaque at the pixel — where the content covers, so none of the ring shows through underneath. That is precisely the measured behavior: a Pass Through or Normal group at 100 % opacity and fill is pixel-exact, and other groups can show the one-pixel band or the tint described below.
 
 ### Why it is irreducible, not just imperfect
 
@@ -36,24 +36,27 @@ The lost quantity is the *joint* coverage of the content and the stroke at their
 
 ### How large it gets
 
-- Non-occluding group modes (Screen, Overlay, Difference, Hue, and the rest), group opacity or fill below 100 %, and knockout: the one-pixel band, at most about 68/255.
+- Group modes other than Pass Through and Normal, and group opacity or fill at 75 % or below: the one-pixel band, at most 68/255. With the black test content, Lighten, Screen, Color Dodge, Linear Dodge, Lighter Color, Difference, Exclusion, and Subtract measured 0 px. A Dissolve group differs by its noise, on scattered pixels, by up to 255/255.
+- Knockout: the same band, at most 84/255.
 - A stroke below 100 % opacity: the same band, at most about 55/255.
-- Content that is partial-alpha *everywhere* (a 55 %-opacity child, a gradient ramp): the join condition fails across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255.
+- Pass Through or Normal groups between 75 % and 100 % opacity or fill: no band, but a tint of the stroke color over the whole content, *v* × (1 − *v*) of the difference between the stroke and the backdrop, where *v* is the opacity times the fill. That was at most 3/255 at 99 % and 35/255 at 80 % in the tests.
+- Content that is partial-alpha *everywhere* (a gradient ramp): the join condition fails across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255. A 55 %-opacity child in a Pass Through group at 100 % measured 0 px.
 
 ## Refusals
 
-Rastrokizer refuses the cases below with a dialog rather than convert them wrongly. Each is either a Photoshop boundary or a scoped choice that has an exact alternative.
+Rastrokizer refuses the cases below with a dialog rather than convert them wrongly. Each is either a Photoshop boundary or a scoped choice; the last column says what to do instead.
 
-| Refused input | Why | Exact alternative |
+| Refused input | Why | What to do instead |
 | --- | --- | --- |
-| Inside and Center strokes | The layer construction cannot match Inside geometry — a fill-0 ring reconstruction diverges by more than 1600 px. | *Create Layers* is exact for an Inside stroke on a group; use it, or the Action recipe in [AS_AN_ACTION.md](AS_AN_ACTION.md). |
-| Gradient and pattern strokes | The recolor step is a solid *Color Overlay*, which cannot carry a gradient or a pattern. | The Action recipe reproduces them exactly, because Photoshop renders the stroke itself. |
+| Inside and Center strokes | The layer construction cannot match Inside geometry — a fill-0 ring reconstruction diverges by more than 1600 px. | *Create Layers* is exact for an Inside stroke on a group; use it. |
+| Gradient and pattern strokes | The recolor step is a solid *Color Overlay*, which cannot carry a gradient or a pattern. | Try the Action recipe in [AS_AN_ACTION.md](AS_AN_ACTION.md), in which Photoshop renders the stroke itself (not measured as a whole). |
 | A live text child | Fine concave glyph detail diverges by up to 40/255 — the same edge mechanism at a geometry the rebuilt stroke antialiases slightly differently. | Rasterize the text first, then convert, or use the Action recipe. |
-| `transparencyShapesLayer` off | The flag changes where Photoshop inserts the effect in its compositing graph and makes the outside stroke vanish; that is a different, unsolved geometry, not the standard outside stroke. | Leave the stroke live on the group. |
-| Any other effect in the style | The construction is proven only for a lone outside stroke; other effects were not verified to survive it. | Remove or rasterize the other effects first. |
+| Any other effect in the style | The construction is proven only for a lone outside stroke; other effects were not verified to survive it. | Remove the other effects first. |
 | Masked or clipped groups | Out of the verified scope; the mask and clip interactions with the separated layer were not proven safe. | — |
 
-The text, gradient, pattern, and Inside refusals are conservative on purpose: rather than emit a result that is close but wrong, the script declines and points at the route that is exact.
+**Not detected:** a group with *Transparency Shapes Layer* switched off (*Layer Style > Blending Options*). The flag changes where Photoshop inserts the effect in its compositing graph and makes the outside stroke vanish, so there is nothing to move, but the script still converts the group: the new layer holds no visible stroke, and the content's edge changes by up to 55/255. Leave such a group alone.
+
+The text, gradient, pattern, and Inside refusals are conservative on purpose: rather than emit a result that is close but wrong, the script declines and points at the route to try instead.
 
 ## What turned out not to be a limit
 
@@ -61,6 +64,6 @@ Several things an earlier audit recorded as limits were re-examined and are repr
 
 - **Knockout** (Shallow and Deep) is preserved on the group, edge-band only.
 - **Blend If** is preserved on the group.
-- **The transparency-shapes flag** and the group's **opacity and fill** are preserved with no reset.
+- The group's **opacity and fill** are preserved with no reset. So is the **transparency-shapes flag**, although a group with it off does not convert exactly (see above).
 
 The conversion removes only the stroke and disturbs nothing else, so every other blending option rides along untouched. See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the mechanism.
