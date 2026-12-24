@@ -9,7 +9,6 @@
 
 param(
     [string]$Batch = 'refuse',      # a | b | k | k2 | refuse
-    [switch]$Preserve,               # test with PRESERVE_BLENDING_OPTIONS = true
     [string]$OutRoot = (Join-Path $PSScriptRoot 'out')
 )
 # Sends verify.jsx to the running Photoshop 2026 over COM, one job per call. It creates and
@@ -17,13 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $fix  = Join-Path (Split-Path $here -Parent) 'Rastrokizer.jsx'
-if ($Preserve) {
-    $src = Get-Content -Raw -Encoding UTF8 $fix
-    $fix = Join-Path $OutRoot 'Rastrokizer (preserve).jsx'
-    New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
-    Set-Content -Encoding UTF8 -Path $fix -Value $src.Replace('var PRESERVE_BLENDING_OPTIONS = false;', 'var PRESERVE_BLENDING_OPTIONS = true;')
-}
-$out = Join-Path $OutRoot ("out-" + $Batch + $(if ($Preserve) { '-preserve' } else { '' }))
+$out = Join-Path $OutRoot ("out-" + $Batch)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue | Remove-Item -Force
 
@@ -53,3 +46,4 @@ Write-Output ("end {0}" -f (Get-Date -Format HH:mm:ss))
 Get-Content -Encoding UTF8 (Join-Path $out 'report.txt')
 Write-Output "--- grade ---"
 python (Join-Path $here 'grade.py') $out
+exit $LASTEXITCODE

@@ -10,8 +10,8 @@
 /* Verify Rastrokizer.jsx through its REAL inspect()/convert() on every
  * configuration the relaxed guard now accepts, plus the refusal envelope and the round-2
  * fidelity set.  Every case: build live, export; build again, convert (or record refusal),
- * describe structure, export.  Graded offline (grade_v2.py).  Throwaway docs only.
- * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'refuse').  ES3. */
+ * describe structure, export.  Graded offline (grade.py).  Throwaway docs only.
+ * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'k' | 'k2' | 'refuse').  ES3. */
 (function () {
 //@OUTDIR@
 //@FIXFILE@

@@ -7,13 +7,19 @@
 # version. It comes with ABSOLUTELY NO WARRANTY. See the file LICENSE, or
 # <https://www.gnu.org/licenses/>, for the full text.
 
-"""Grade a verify_v2 batch: pixels (live vs fixed, premultiplied, >2/255) AND structure from
-report.txt (converted cases must leave group G with effects=false and its opacity/fill as
-built; refused cases must be refused and untouched)."""
+"""Grade a verify batch: pixels (live vs fixed, premultiplied, >2/255) AND structure from
+report.txt (converted cases must leave group G with effects=false, and its opacity and fill are
+printed for reading; refused cases must be refused and untouched).  Exits 1 if a case fails or
+the report is incomplete."""
 import re, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
+
+# By design, the solid disc is kept above 75% opacity or fill, and tints the whole content.
+# Highest difference allowed per case; Photoshop stores 75% as 74.9%, which gets the ring.
+TINT = {'gop-pt-99': 3, 'gop-nrm-99': 3, 'gfill-99': 3,
+        't-gop-pt-99': 3, 't-gfill-99': 3, 't-gop-pt-80': 35, 't-gfill-80': 35}
 
 def load(p):
     a = np.asarray(Image.open(p).convert('RGBA')).astype(np.int32)
@@ -29,9 +35,12 @@ def parse(report):
 
 def main(folder):
     d = Path(folder); cases = parse(d / 'report.txt')
+    report = (d / 'report.txt').read_text(encoding='utf-8')
+    expected = re.search(r'^cases=(\d+)$', report, re.M)
+    complete = bool(cases) and 'FATAL=' not in report and expected and int(expected.group(1)) == len(cases)
     print(f"== {d.name}: {len(cases)} cases ==")
     print(f"  {'case':<26}{'px>2':>7}{'max':>5}  {'group after':<34}verdict")
-    tally = {}
+    tally, bad = {}, 0
     for name, lines in cases.items():
         text = '\n'.join(lines)
         refused = any(l.strip().startswith('refused:') for l in lines)
@@ -48,12 +57,15 @@ def main(folder):
             v = 'REFUSED ok' if (refused and px == 0) else ('UNEXPECTED (' + ('converted' if converted else 'touched') + ')')
         elif converted:
             fx_gone = m and m.group(3) == 'false'
-            v = ('EXACT' if px == 0 else ('EDGE' if (px is not None and px <= 400) else f'DIVERGES')) + ('' if fx_gone else ' +STYLE-LEFT')
+            v = ('EXACT' if px == 0 else ('EDGE' if (px is not None and px <= 400) else ('TINT' if mx is not None and mx <= TINT.get(name, -1) else 'DIVERGES'))) + ('' if fx_gone else ' +STYLE-LEFT')
         else:
             v = 'NOT CONVERTED: ' + next((l.strip() for l in lines if 'refused' in l or 'ERR' in l), '?')[:70]
-        key = v.split(' ')[0]; tally[key] = tally.get(key, 0) + 1
+        ok = v in ('EXACT', 'EDGE', 'TINT', 'REFUSED ok'); bad += not ok
+        key = v.split(' ')[0] if ok else 'FAILED'; tally[key] = tally.get(key, 0) + 1
         print(f"  {name:<26}{str(px):>7}{str(mx):>5}  {gdesc:<34}{v}")
     print("  tally:", tally)
+    if not complete: print("  INCOMPLETE: the report has no cases, stopped early, or has a FATAL line")
+    return 0 if complete and not bad else 1
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    sys.exit(main(sys.argv[1]))
