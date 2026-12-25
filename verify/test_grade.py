@@ -37,13 +37,16 @@ class GradeTest(unittest.TestCase):
 
     def test_good_batch_passes(self):
         code, out = self.grade([('gmode-normal', CONVERTED, 0, 0), ('gmode-hue', CONVERTED, 68, 252),
-                                ('gop-pt-99', CONVERTED, 3, 1000), ('ref-inside', REFUSED, 0, 0)])
+                                ('gop-pt-99', CONVERTED, 3, 1000), ('after-lab16-to-8', CONVERTED, 10, 1000),
+                                ('ref-inside', REFUSED, 0, 0)])
         self.assertEqual(code, 0, out)
-        self.assertIn("{'EXACT': 1, 'EDGE': 1, 'TINT': 1, 'REFUSED': 1}", out)
+        self.assertIn("{'EXACT': 1, 'EDGE': 1, 'TINT': 2, 'REFUSED': 1}", out)
 
     def test_failed_cases_fail_the_batch(self):
         for case in [('gmode-normal', CONVERTED, 60, 1000),    # diverges
                      ('gop-pt-99', CONVERTED, 4, 1000),        # tint over its limit
+                     ('after-lab16-to-8', CONVERTED, 11, 300), # color shift over its limit, on however few pixels
+                     ('after-lab-to-rgb', CONVERTED, 8, 1000),
                      ('gfill-0', CONVERTED, 55, 244),          # a band where there must be none
                      ('gmode-normal', STYLE_LEFT, 0, 0),       # stroke still on the group
                      ('gmode-normal', REFUSED, 0, 0),          # not converted

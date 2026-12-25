@@ -33,13 +33,14 @@
  *      Between 75% and 100% the disc stays, as a faint
  *      tint;
  *   4. place it directly below the group, give it the stroke's own blend mode, and remove the
- *      group's stroke non-destructively: a setd that rewrites the group's style with an empty
- *      stroke slot.  Unlike Clear Layer Style, this touches nothing else, so the group keeps
- *      its blend mode, opacity, fill, and every advanced blending option (knockout, Blend If,
- *      transparency-shapes flag, and the rest) with no reset and no restore.
+ *      group's stroke non-destructively: a setd that replaces the group's style with one that
+ *      holds only a stroke marked as absent.  Unlike Clear Layer Style, this touches nothing
+ *      else, so the group keeps its blend mode, opacity, fill, and every advanced blending
+ *      option (knockout, Blend If, transparency-shapes flag, and the rest) with no reset and
+ *      no restore.
  *
- * Measured fidelity against the live render (premultiplied, 256 px fixtures, 2026-09-11;
- * 0 fill and knockout with version 1.0.1):
+ * Measured fidelity against the live render (premultiplied, 256 px fixtures; the versions of
+ * Photoshop are named in README.md):
  *   exact (0 px)   Pass Through / Normal groups at 100/100, or at 0 fill;
  *                  every one of the 27 stroke blend
  *                  modes; smart-object children; rectangles and hard, concave, and
@@ -145,15 +146,34 @@ $.global.Rastrokizer = (function () {
     }
 
     /* Remove the group's stroke without disturbing anything else.  A setd on Lefx replaces the
-     * whole style object, so writing a style that holds only an empty stroke list (frameFXMulti)
-     * leaves no stroke and no other effect, while the layer's own blending options -- blend mode,
+     * whole style object, so writing a style that holds only a stroke marked as absent, like the
+     * placeholders that Photoshop itself reports for effects a style does not use, leaves no
+     * stroke and no other effect, while the layer's own blending options -- blend mode,
      * opacity, fill, knockout, Blend If, the transparency-shapes flag -- are separate from Lefx
      * and ride through untouched.  Clear Layer Style, by contrast, resets opacity, fill, and
-     * knockout, which is why it is used only on the throwaway copy, never on the group itself. */
+     * knockout, which is why it is used only on the throwaway copy, never on the group itself.
+     *
+     * An empty stroke list (frameFXMulti) looks the same at first, and version 1.0.0 wrote one.
+     * But Photoshop, 28.0.1 for one, then stops with a program error when the group gets a new
+     * stroke or the document another color mode or depth. */
     function removeStroke(doc, layer) {
+        var black = new ActionDescriptor();
+        black.putDouble(cid('Rd  '), 0);
+        black.putDouble(cid('Grn '), 0);
+        black.putDouble(cid('Bl  '), 0);
+        var absent = new ActionDescriptor();
+        absent.putBoolean(cid('enab'), false);
+        absent.putBoolean(sid('present'), false);
+        absent.putBoolean(sid('showInDialog'), false);
+        absent.putEnumerated(cid('Styl'), cid('FStl'), cid('OutF'));
+        absent.putEnumerated(cid('PntT'), cid('FrFl'), cid('SClr'));
+        absent.putEnumerated(cid('Md  '), cid('BlnM'), cid('Nrml'));
+        absent.putUnitDouble(cid('Opct'), cid('#Prc'), 100);
+        absent.putUnitDouble(cid('Sz  '), cid('#Pxl'), 3);
+        absent.putObject(cid('Clr '), cid('RGBC'), black);
         var fx = new ActionDescriptor();
         fx.putUnitDouble(cid('Scl '), cid('#Prc'), 100);
-        fx.putList(sid('frameFXMulti'), new ActionList());
+        fx.putObject(cid('FrFX'), cid('FrFX'), absent);
         setLayerEffects(doc, layer, fx);
     }
 
@@ -312,7 +332,7 @@ $.global.Rastrokizer = (function () {
             && STROKE_MODE_TO_DOM[found.strokeMode]) {
             layer.blendMode = BlendMode[STROKE_MODE_TO_DOM[found.strokeMode]];
         }
-        removeStroke(doc, group);                 // empties the stroke slot; keeps every blending option
+        removeStroke(doc, group);                 // marks it as absent; keeps every blending option
         doc.activeLayer = layer;
         return layer;
     }

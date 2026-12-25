@@ -11,7 +11,7 @@
  * configuration the relaxed guard now accepts, plus the refusal envelope and the round-2
  * fidelity set.  Every case: build live, export; build again, convert (or record refusal),
  * describe structure, export.  Graded offline (grade.py).  Throwaway docs only.
- * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'c' | 'k' | 'k2' | 'refuse').  ES3. */
+ * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'c' | 'k' | 'k2' | 'after' | 'refuse').  ES3. */
 (function () {
 //@OUTDIR@
 //@FIXFILE@
@@ -65,12 +65,29 @@ function build(c,tag){
 }
 function boundsOf(l){try{var b=l.bounds;return '['+b[0].value+','+b[1].value+','+b[2].value+','+b[3].value+']';}catch(e){return '?';}}
 function readFill(doc,layer){doc.activeLayer=layer;var L=executeActionGet(targetRef());var k=sid('fillOpacity');if(!L.hasKey(k))return 100;return L.getType(k)===DescValueType.UNITDOUBLE?Math.round(L.getUnitDoubleValue(k)):Math.round(L.getInteger(k)*100/255);}
-// A present, enabled stroke (frameFX) still on the layer. The group must end with NONE; an empty
-// effects container left by the non-destructive removal is not a stroke and reads false here.
+// A present, enabled stroke (frameFX) still on the layer. The group must end with NONE; the stroke
+// marked as absent that the non-destructive removal leaves is not one and reads false here.
 function hasStroke(doc,layer){doc.activeLayer=layer;var L=executeActionGet(targetRef());if(!L.hasKey(sid('layerEffects')))return false;var fx=L.getObjectValue(sid('layerEffects'));function on(o){return !(o.hasKey(sid('present'))&&!o.getBoolean(sid('present')))&&!(o.hasKey(sid('enabled'))&&!o.getBoolean(sid('enabled')));}if(fx.hasKey(cid('FrFX'))&&on(fx.getObjectValue(cid('FrFX'))))return true;if(fx.hasKey(sid('frameFXMulti'))){var li=fx.getList(sid('frameFXMulti'));for(var j=0;j<li.count;j++){if(on(li.getObjectValue(j)))return true;}}return false;}
 function describeTree(doc,layers,prefix){for(var i=0;i<layers.length;i++){var l=layers[i];var isG=l.typename==='LayerSet';var fx=hasStroke(doc,l);note(prefix+(isG?'group "':'layer "')+l.name+'" blend='+String(l.blendMode).replace('BlendMode.','')+' opacity='+Math.round(l.opacity*10)/10+(isG?' fill='+readFill(doc,l):'')+' bounds='+boundsOf(l)+' effects='+fx);if(isG)describeTree(doc,l.layers,prefix+'  ');}}
 // PNG holds neither CMYK nor Lab, so those are merged and changed to RGB first, the live and the converted one alike.
 function savePng(doc,name){app.activeDocument=doc;if(doc.mode===DocumentMode.CMYK||doc.mode===DocumentMode.LAB){doc.mergeVisibleLayers();doc.changeMode(ChangeMode.RGB);}if(doc.bitsPerChannel!==BitsPerChannelType.EIGHT){doc.bitsPerChannel=BitsPerChannelType.EIGHT;}doc.saveAs(new File(OUTDIR+'/'+name+'.png'),new PNGSaveOptions(),true,Extension.LOWERCASE);}
+
+// What somebody may do next.  A conversion must leave a document that Photoshop can go on editing: a group left with
+// an empty stroke list looks right, but makes these steps fail with a program error in 28.0.1.  The converted and the
+// live document take the same step; 'stroke' and 'paste' give the converted group its stroke back instead, and 'undo'
+// goes one step back first, so that the pictures must match in every case.
+function goOn(c,b,made,before){
+    var doc=b.doc,to=c.after,again=made&&(to==='stroke'||to==='paste');
+    if(again){made.remove();}
+    if(again&&to==='stroke'){applyStyle(doc,b.group,c);}
+    if(again&&to==='paste'){var other=doc.layerSets.add();applyStyle(doc,other,c);executeAction(cid('CpFX'),undefined,DialogModes.NO);doc.activeLayer=b.group;executeAction(cid('PaFX'),undefined,DialogModes.NO);other.remove();}
+    if(again&&!hasStroke(doc,b.group)){throw new Error('the group has no new stroke');}
+    if(made&&to==='undo'){doc.activeHistoryState=before;if(!hasStroke(doc,doc.layers[0])){throw new Error('one step back did not bring the stroke back');}}
+    var depth=to==='to8'||to==='undo'?'EIGHT':(to==='to16'?'SIXTEEN':''),mode=to==='rgb'?'RGB':(to==='cmyk'?'CMYK':'');
+    if(depth){doc.bitsPerChannel=BitsPerChannelType[depth];if(doc.bitsPerChannel!==BitsPerChannelType[depth]){throw new Error('the depth did not change');}}
+    if(mode){doc.changeMode(ChangeMode[mode]);if(doc.mode!==DocumentMode[mode]){throw new Error('the color mode did not change');}}
+    if(made){note('  after: '+to+' ok');}
+}
 
 // Run a copy of the script whose last step throws, through its real run(): the group must come
 // back with its stroke, and no other layer may be left.  The copy keeps its messages in SAID
@@ -128,12 +145,20 @@ if(BATCH==='a'){
     add({name:'t-gop-pt-99',groupOpacity:99}); add({name:'t-gop-pt-80',groupOpacity:80});
     add({name:'t-gop-pt-75',groupOpacity:75}); add({name:'t-gop-pt-74',groupOpacity:74});
     add({name:'t-gfill-99',groupFill:99}); add({name:'t-gfill-80',groupFill:80});
+} else if(BATCH==='after'){
+    add({name:'after-rgb16-to-8',depth:16,after:'to8'}); add({name:'after-gray16-to-8',gray:true,depth:16,after:'to8'});
+    add({name:'after-lab16-to-8',mode:'lab',depth:16,after:'to8'}); add({name:'after-8-to-16',after:'to16'});
+    add({name:'after-rgb-to-cmyk',after:'cmyk'}); add({name:'after-lab-to-rgb',mode:'lab',after:'rgb'}); add({name:'after-gray16-to-rgb',gray:true,depth:16,after:'rgb'});
+    add({name:'after-new-stroke',after:'stroke'}); add({name:'after-pasted-stroke',after:'paste'}); add({name:'after-undo-to-8',depth:16,after:'undo'});
+    add({name:'after-options-to-8',groupMode:'NORMAL',groupOpacity:60,groupFill:40,knockout:'shallow',depth:16,after:'to8'});
+    add({name:'after-options-to-cmyk',groupMode:'NORMAL',groupOpacity:60,groupFill:40,knockout:'shallow',after:'cmyk'});
 } else {
     add({name:'ref-inside',style:'InsF',refuse:true});
     add({name:'ref-center',style:'CtrF',refuse:true});
     add({name:'ref-gradient',paint:'GrFl',refuse:true});
     add({name:'ref-dropShadow',extra:'dropShadow',refuse:true});
     add({name:'ref-text-child',childType:'text',refuse:true});
+    add({name:'ref-converted-already',twice:true,refuse:true});
     add({name:'ref-failed-step',fail:true});
 }
 
@@ -148,13 +173,14 @@ try{
     note('cases='+CASES.length);
     for(var i=0;i<CASES.length;i++){
         var c=CASES[i]; note('== '+c.name);
-        try{var lv=build(c,'live');savePng(lv.doc,c.name+'-live');}catch(e){note('  live ERR '+String(e).replace(/\s+/g,' ').substr(0,140)+(e.line?' L'+e.line:''));}finally{closeMine();}
+        try{var lv=build(c,'live');if(c.after)goOn(c,lv);savePng(lv.doc,c.name+'-live');}catch(e){note('  live ERR '+String(e).replace(/\s+/g,' ').substr(0,140)+(e.line?' L'+e.line:''));}finally{closeMine();}
         try{
-            var b=build(c,'fixed');
+            var b=build(c,'fixed'),before=b.doc.activeHistoryState,made=null;
             if(c.fail){note(failingRun(b.doc,b.group)?'  refused: failed on purpose, and the document was restored':'  converted  <-- UNEXPECTED: layers left behind');}
-            else try{script.convert(b.doc,b.group);note('  converted'+(c.refuse?'  <-- UNEXPECTED':''));}
+            else try{if(c.twice)script.convert(b.doc,b.group);made=script.convert(b.doc,b.group);note('  converted'+(c.refuse?'  <-- UNEXPECTED':''));}
             catch(e){note('  refused: '+e.message+(c.refuse?'':'  <-- UNEXPECTED'));}
             describeTree(b.doc,b.doc.layers,'  ');
+            if(c.after)goOn(c,b,made,before);
             savePng(b.doc,c.name+'-fixed');
         }catch(e){note('  fixed ERR '+String(e).replace(/\s+/g,' ').substr(0,140)+(e.line?' L'+e.line:''));}finally{closeMine();}
     }

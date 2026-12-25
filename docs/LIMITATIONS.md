@@ -36,6 +36,10 @@ For Pass Through and Normal groups, yes. Computed from the exported test images,
 - Pass Through or Normal groups between 75 % and 100 % opacity or fill: no band, but a tint of the stroke color over the whole content, *v* × (1 − *v*) of the difference between the stroke and the backdrop, where *v* is the opacity times the fill. That was at most 3/255 at 99 % and 35/255 at 80 % in the tests.
 - Content that is partial-alpha *everywhere* (a gradient ramp): the join condition fails across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255. A 55 %-opacity child in a Pass Through group at 100 % measured 0 px.
 
+## Changing a Lab document afterward
+
+The converted stroke is made of pixels. When a Lab document changes its depth or color mode after the conversion, the color of that stroke shifts a little against a live stroke that takes the same step: by at most 10/255 from 16 to 8 bit and 7/255 to RGB in the tests. A group that Photoshop's own *Merge Group* had turned into pixels showed the same shift. Photoshop apparently draws a live stroke anew from its own color and converts pixels like any others.
+
 ## Refusals
 
 Rastrokizer refuses the cases below with a dialog rather than convert them wrongly. Each is either a Photoshop boundary or a scoped choice; the last column says what to do instead.
