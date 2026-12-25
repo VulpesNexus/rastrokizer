@@ -11,21 +11,26 @@ param(
     [string]$Batch = 'refuse',      # a | b | k | k2 | refuse
     [string]$OutRoot = (Join-Path $PSScriptRoot 'out')
 )
-# Sends verify.jsx to the running Photoshop 2026 over COM, one job per call. It creates and
+# Sends verify.jsx to the running Photoshop over COM, one job per call. It creates and
 # closes only its own throwaway documents and restores the active document afterward.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $fix  = Join-Path (Split-Path $here -Parent) 'Rastrokizer.jsx'
 $out = Join-Path $OutRoot ("out-" + $Batch)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $os = Get-CimInstance Win32_OperatingSystem
 $free = [math]::Round($os.FreePhysicalMemory / 1024)
 Write-Output ("start {0}  free RAM {1} MB  batch={2}" -f (Get-Date -Format HH:mm:ss), $free, $Batch)
 if ($free -lt 2500) { Write-Output "NOT STARTED: free RAM below 2500 MB"; exit 1 }
-$app = [Runtime.InteropServices.Marshal]::GetActiveObject('Photoshop.Application.200')
+$running = @(Get-Process Photoshop -ErrorAction SilentlyContinue)
+if ($running.Count -eq 0) { throw 'Open Photoshop first.' }
+if ($running.Count -gt 1) { throw 'More than one Photoshop is running. Close all but one.' }
+# Each version has its own COM name: 200 for 2026 (27.x), 210 for 2027 (28.x).
+$major = [Diagnostics.FileVersionInfo]::GetVersionInfo($running[0].Path).FileMajorPart
+$app = [Runtime.InteropServices.Marshal]::GetActiveObject('Photoshop.Application.' + (($major - 7) * 10))
 Write-Output ("Photoshop {0}, documents open = {1}" -f $app.Version, $app.Documents.Count)
+Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue | Remove-Item -Force
 
 $js = Get-Content -Raw -Encoding UTF8 (Join-Path $here 'verify.jsx')
 $js = $js.Replace('//@OUTDIR@',  "var OUTDIR = '"  + $out.Replace('\', '\\') + "';")

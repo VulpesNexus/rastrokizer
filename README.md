@@ -10,7 +10,7 @@ Move a Photoshop group's outside stroke onto its own pixel layer, faithfully, in
 
 ## Install
 
-Download *Rastrokizer.jsx* from the [latest release](https://github.com/VulpesNexus/rastrokizer/releases/latest). There is nothing to install. It was tested in Photoshop 2026 (27.9.1) on Windows.
+Download *Rastrokizer.jsx* from the [latest release](https://github.com/VulpesNexus/rastrokizer/releases/latest). There is nothing to install. It was tested in Photoshop 2026 (27.9.1) and 2027 (28.0.1) on Windows.
 
 ## Use
 
@@ -29,7 +29,7 @@ Measured against Photoshop's live render (premultiplied, 256 px fixtures, Photos
 
 ## Verifying
 
-*verify/verify.jsx* builds each case twice, exports the live render and the converted render, and *verify/grade.py* compares them and checks the group's structure. Run it with *verify/run.ps1* from a PowerShell prompt while Photoshop 2026 is open with no documents you care about; it only ever touches documents it creates. It needs Python with NumPy and Pillow on the *PATH*. *verify/run.ps1 -Batch a* covers the group modes, opacity, fill, and knockout, *-Batch b* the content types and the stroke's modes, opacity, and sizes, and *-Batch refuse* (the default) the refusals. The run exits with code 1 if a case fails or the report is incomplete. *verify/test_grade.py* tests the grader itself and does not need Photoshop.
+*verify/verify.jsx* builds each case twice, exports the live render and the converted render, and *verify/grade.py* compares them and checks the group's structure. Run it with *verify/run.ps1* from a PowerShell prompt while one version of Photoshop is open with no documents you care about; it only ever touches documents it creates. It needs Python with NumPy and Pillow on the *PATH*. *verify/run.ps1 -Batch a* covers the group modes, opacity, fill, and knockout, *-Batch b* the content types and the stroke's modes, opacity, and sizes, and *-Batch refuse* (the default) the refusals. The run exits with code 1 if a case fails or the report is incomplete. *verify/test_grade.py* tests the grader itself and does not need Photoshop.
 
 ## Documentation
 
