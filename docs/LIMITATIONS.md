@@ -1,6 +1,6 @@
 # Known limitations
 
-This lists everything Rastrokizer does not reproduce exactly, and says where each difference or refusal comes from. Each divergence was measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, in Photoshop 27.9.1.
+This lists everything Rastrokizer does not reproduce exactly, and says where each difference or refusal comes from. Each divergence was measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, in Photoshop 27.9.1. For version 1.0.1, the test batches were run again in Photoshop 27.11.2 and 28.0.1.
 
 ## The antialiased edge band
 

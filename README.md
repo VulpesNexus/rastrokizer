@@ -10,7 +10,7 @@ Move a Photoshop group's outside stroke onto its own pixel layer, faithfully, in
 
 ## Install
 
-Download *Rastrokizer.jsx* from the [latest release](https://github.com/VulpesNexus/rastrokizer/releases/latest). There is nothing to install. It was tested in Photoshop 2026 (27.9.1) and 2027 (28.0.1) on Windows.
+Download *Rastrokizer.jsx* from the [latest release](https://github.com/VulpesNexus/rastrokizer/releases/latest). There is nothing to install. It was tested in Photoshop 2026 (27.11.2) and 2027 (28.0.1) on Windows.
 
 ## Use
 
@@ -20,7 +20,7 @@ Select the group, then *File > Scripts > Browse…* and pick *Rastrokizer.jsx*. 
 
 ## What it handles
 
-Measured against Photoshop's live render (premultiplied, 256 px fixtures, Photoshop 27.9.1); "exact" is a 0 px difference.
+Measured against Photoshop's live render (premultiplied, 256 px fixtures, version 1.0.1 in Photoshop 27.11.2 and 28.0.1); "exact" is a 0 px difference.
 
 - **Exact:** Pass Through or Normal groups at 100 % opacity and fill over opaque content, or at 0 % fill; all 27 stroke blend modes; stroke sizes 0.5–250 px; RGB, Grayscale, CMYK, and Lab; 8, 16, and 32 bit; smart objects, rectangles, hard and concave silhouettes, and multiple children.
 - **A one-pixel edge band** — at most 68/255 in the tests, right where the content meets the stroke — for the other group modes, group opacity or fill at 75 % or below (except 0 % fill in a Pass Through or Normal group), a stroke below 100 % opacity, and knockout. See [the known limitations](docs/LIMITATIONS.md) for where it comes from. Some modes, Screen and Lighten among them, showed no band with the black test content, and a Dissolve group differs by scattered pixels of noise instead.
