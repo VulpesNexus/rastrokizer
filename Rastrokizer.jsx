@@ -329,14 +329,26 @@ $.global.Rastrokizer = (function () {
             return;
         }
         // suspendHistory evaluates a string in the global scope, so the step is parked there
-        // for the call and removed straight after.
-        $.global.__rastrokizerStep = function () { convert(doc, group); };
+        // for the call and removed straight after.  The step keeps its own error, so that
+        // suspendHistory always ends normally and the half-built layers can be undone.
+        var before = doc.activeHistoryState;
+        var failure = null;
+        $.global.__rastrokizerStep = function () {
+            try { convert(doc, group); } catch (e) { failure = e; }
+        };
         try {
             doc.suspendHistory('Rastrokizer', '__rastrokizerStep()');
         } catch (e) {
-            alert(title + e.message);
+            if (!failure) { failure = e; }
         } finally {
             try { delete $.global.__rastrokizerStep; } catch (e) { }
+        }
+        if (failure) {
+            var restored = true;
+            try { doc.activeHistoryState = before; } catch (e) { restored = false; }
+            alert(title + failure.message
+                  + (restored ? '\n\nThe document was put back as it was.'
+                              : '\n\nUse Edit > Undo to put the document back.'));
         }
     }
 

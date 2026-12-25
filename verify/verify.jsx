@@ -68,6 +68,21 @@ function hasStroke(doc,layer){doc.activeLayer=layer;var L=executeActionGet(targe
 function describeTree(doc,layers,prefix){for(var i=0;i<layers.length;i++){var l=layers[i];var isG=l.typename==='LayerSet';var fx=hasStroke(doc,l);note(prefix+(isG?'group "':'layer "')+l.name+'" blend='+String(l.blendMode).replace('BlendMode.','')+' opacity='+Math.round(l.opacity*10)/10+(isG?' fill='+readFill(doc,l):'')+' bounds='+boundsOf(l)+' effects='+fx);if(isG)describeTree(doc,l.layers,prefix+'  ');}}
 function savePng(doc,name){app.activeDocument=doc;if(doc.bitsPerChannel!==BitsPerChannelType.EIGHT){doc.bitsPerChannel=BitsPerChannelType.EIGHT;}doc.saveAs(new File(OUTDIR+'/'+name+'.png'),new PNGSaveOptions(),true,Extension.LOWERCASE);}
 
+// Run a copy of the script whose last step throws, through its real run(): the group must come
+// back with its stroke, and no other layer may be left.  The copy keeps its messages in SAID
+// instead of showing them, so that no box waits for an answer.
+var SAID=[];
+function failingRun(doc,group){
+    var f=new File(FIXFILE);f.encoding='UTF-8';f.open('r');var src=f.read();f.close();
+    var broken=src.replace(/#target[^\n]*/,'').replace('removeStroke(doc, group);',"throw new Error('Failed on purpose.');").replace(/\balert\(/g,'$.global.RastrokizerSaid.push(');
+    if(broken.indexOf('Failed on purpose.')<0)throw new Error('no step to break');
+    var n=doc.layers.length,script=$.global.Rastrokizer;doc.activeLayer=group;
+    $.global.RastrokizerNoMain=true;$.global.RastrokizerSaid=SAID;
+    try{eval(broken);$.global.Rastrokizer.run();}finally{$.global.Rastrokizer=script;try{delete $.global.RastrokizerNoMain;delete $.global.RastrokizerSaid;}catch(e){}}
+    note('  message: '+SAID.join(' | ').replace(/\s+/g,' '));
+    return SAID.length===1&&SAID[0].indexOf('Failed on purpose.')>0&&SAID[0].indexOf('put back as it was.')>0&&doc.layers.length===n&&doc.layers[0].name==='G'&&hasStroke(doc,doc.layers[0]);
+}
+
 var CASES=[]; function add(c){CASES.push(c);}
 if(BATCH==='a'){
     // newly accepted: all 28 group modes at 100/100 (ring for non-PT/Normal), with backdrop
@@ -110,6 +125,7 @@ if(BATCH==='a'){
     add({name:'ref-gradient',paint:'GrFl',refuse:true});
     add({name:'ref-dropShadow',extra:'dropShadow',refuse:true});
     add({name:'ref-text-child',childType:'text',refuse:true});
+    add({name:'ref-failed-step',fail:true});
 }
 
 var failure='',original=null,units=app.preferences.rulerUnits,dialogs=app.displayDialogs;
@@ -126,7 +142,8 @@ try{
         try{var lv=build(c,'live');savePng(lv.doc,c.name+'-live');}catch(e){note('  live ERR '+String(e).replace(/\s+/g,' ').substr(0,140)+(e.line?' L'+e.line:''));}finally{closeMine();}
         try{
             var b=build(c,'fixed');
-            try{script.convert(b.doc,b.group);note('  converted'+(c.refuse?'  <-- UNEXPECTED':''));}
+            if(c.fail){note(failingRun(b.doc,b.group)?'  refused: failed on purpose, and the document was restored':'  converted  <-- UNEXPECTED: layers left behind');}
+            else try{script.convert(b.doc,b.group);note('  converted'+(c.refuse?'  <-- UNEXPECTED':''));}
             catch(e){note('  refused: '+e.message+(c.refuse?'':'  <-- UNEXPECTED'));}
             describeTree(b.doc,b.doc.layers,'  ');
             savePng(b.doc,c.name+'-fixed');
