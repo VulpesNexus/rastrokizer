@@ -76,6 +76,7 @@ if(BATCH==='a'){
     // group opacity / fill
     var OPS=[1,50,99]; for(var o=0;o<OPS.length;o++){add({name:'gop-pt-'+OPS[o],groupOpacity:OPS[o]});add({name:'gop-nrm-'+OPS[o],groupMode:'NORMAL',groupOpacity:OPS[o]});}
     var FL=[0,50,99]; for(var f=0;f<FL.length;f++){add({name:'gfill-'+FL[f],groupFill:FL[f]});}
+    add({name:'gfill-0-nrm-op50',groupMode:'NORMAL',groupFill:0,groupOpacity:50});
     add({name:'screen-op50',groupMode:'SCREEN',groupOpacity:50});
     add({name:'mult-op50',groupMode:'MULTIPLY',groupOpacity:50});
     add({name:'knock-shallow',groupMode:'NORMAL',groupFill:0,knockout:'shallow'});

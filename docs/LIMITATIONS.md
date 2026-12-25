@@ -4,7 +4,7 @@ This lists everything Rastrokizer does not reproduce exactly, and says where eac
 
 ## The antialiased edge band
 
-Everywhere the content's own edge is antialiased and the group is not fully opaque there, the converted layer can differ from the live render by at most 84/255 in the tests, on a band one pixel wide, right where the content meets the stroke. Apart from the tint and the Dissolve noise described below, this is the only difference that survives when the input is otherwise in scope.
+Everywhere the content's own edge is antialiased and the group is not fully opaque there, the converted layer can differ from the live render by at most 68/255 in the tests, on a band one pixel wide, right where the content meets the stroke. Apart from the tint and the Dissolve noise described below, this is the only difference that survives when the input is otherwise in scope.
 
 ### Why it happens
 
@@ -22,7 +22,7 @@ Once the stroke is a separate layer below the group, the group composites over t
 s = (1 - a) / (1 - a*v)
 ```
 
-At 100 % opacity and fill, that share is 1 up to the point where the content covers the stroke, which is the solid shape the script uses, so those groups are pixel-exact. When opacity or fill is at 75 % or below, the script subtracts the content's alpha from the shape, which leaves too little of the stroke at the join. With a stroke below 100 % opacity, the solid shape keeps too much there. In the other group modes, the right share also depends on the colors of the content, the stroke, and the backdrop.
+At 0 % fill, that share is 1 - a, which *Paste Layer Style* produces by itself, so those groups are pixel-exact. At 100 % opacity and fill, that share is 1 up to the point where the content covers the stroke, which is the solid shape the script uses, so those groups are pixel-exact as well. When opacity or fill is at 75 % or below, but fill is not 0 %, the script subtracts the content's alpha from the shape, which leaves too little of the stroke at the join. With a stroke below 100 % opacity, the solid shape keeps too much there. In the other group modes, the right share also depends on the colors of the content, the stroke, and the backdrop.
 
 ### Could it be smaller?
 
@@ -30,8 +30,8 @@ For Pass Through and Normal groups, yes. Computed from the exported test images,
 
 ### How large it gets
 
-- Group modes other than Pass Through and Normal, and group opacity or fill at 75 % or below: the one-pixel band, at most 68/255. With the black test content, Lighten, Screen, Color Dodge, Linear Dodge, Lighter Color, Difference, Exclusion, and Subtract measured 0 px. A Dissolve group differs by its noise, on scattered pixels, by up to 255/255.
-- Knockout: the same band, at most 84/255.
+- Group modes other than Pass Through and Normal, and group opacity or fill at 75 % or below (except 0 % fill in a Pass Through or Normal group): the one-pixel band, at most 68/255. With the black test content, Lighten, Screen, Color Dodge, Linear Dodge, Lighter Color, Difference, Exclusion, and Subtract measured 0 px. A Dissolve group differs by its noise, on scattered pixels, by up to 255/255.
+- Knockout: the same band, at most 55/255.
 - A stroke below 100 % opacity: the same band, at most about 55/255.
 - Pass Through or Normal groups between 75 % and 100 % opacity or fill: no band, but a tint of the stroke color over the whole content, *v* × (1 − *v*) of the difference between the stroke and the backdrop, where *v* is the opacity times the fill. That was at most 3/255 at 99 % and 35/255 at 80 % in the tests.
 - Content that is partial-alpha *everywhere* (a gradient ramp): the join condition fails across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255. A 55 %-opacity child in a Pass Through group at 100 % measured 0 px.

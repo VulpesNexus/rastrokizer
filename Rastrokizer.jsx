@@ -28,7 +28,9 @@
  *      solid disc is pixel-exact, because the opaque content covers it just as Photoshop's own
  *      Outer Stroke sits under the layer.  For any other group mode, or opacity or fill at
  *      75% or below, the disc would show through the content, so the content's own alpha is
- *      subtracted and only the ring is kept.  Between 75% and 100% the disc stays, as a faint
+ *      subtracted and only the ring is kept.  At 0% fill in a Pass Through or Normal
+ *      group, the shape is already hollow and is kept as it is.
+ *      Between 75% and 100% the disc stays, as a faint
  *      tint;
  *   4. place it directly below the group, give it the stroke's own blend mode, and remove the
  *      group's stroke non-destructively: a setd that rewrites the group's style with an empty
@@ -36,12 +38,14 @@
  *      its blend mode, opacity, fill, and every advanced blending option (knockout, Blend If,
  *      transparency-shapes flag, and the rest) with no reset and no restore.
  *
- * Measured fidelity against the live render (premultiplied, 256 px fixtures, 2026-09-11):
- *   exact (0 px)   Pass Through / Normal groups at 100/100; every one of the 27 stroke blend
+ * Measured fidelity against the live render (premultiplied, 256 px fixtures, 2026-09-11;
+ * 0 fill and knockout with version 1.0.1):
+ *   exact (0 px)   Pass Through / Normal groups at 100/100, or at 0 fill;
+ *                  every one of the 27 stroke blend
  *                  modes; smart-object children; rectangles and hard, concave, and
  *                  55%-partial-alpha content; sizes 0.5-250; RGB/Gray/CMYK/Lab, 8/16/32 bit.
  *   edge only      the antialiased join between content and stroke can differ by up to about
- *                  84/255 on a one-pixel band for: every group mode but Pass Through and Normal
+ *                  68/255 on a one-pixel band for: every group mode but Pass Through and Normal
  *                  (some measured 0 px with black content), group opacity or fill at 75 or
  *                  below, knockout, and a stroke at less than 100% opacity.  It widens to the whole
  *                  silhouette when the content is itself partial-alpha everywhere (a gradient
@@ -275,8 +279,11 @@ $.global.Rastrokizer = (function () {
             // value * (1 - value) * 255, 48/255 at 75%, while the hollow ring costs an
             // antialiased seam of up to about 64/255 at the edge only.  The ring is used at 75%
             // (stored as 74.9%) and below.  Any other group mode can let the disc show through
-            // in full, so the ring is always used there.
-            useRing: !(blend === 'PASSTHROUGH' || blend === 'NORMAL') || opacity < 75 || fill < 75
+            // in full, so the ring is always used there.  At 0% fill in a Pass Through or Normal
+            // group, the pasted style has already left the shape hollow, and subtracting the
+            // content a second time would thin the join.
+            useRing: !(blend === 'PASSTHROUGH' || blend === 'NORMAL')
+                     || (fill > 0 && (opacity < 75 || fill < 75))
         };
     }
 

@@ -44,6 +44,7 @@ class GradeTest(unittest.TestCase):
     def test_failed_cases_fail_the_batch(self):
         for case in [('gmode-normal', CONVERTED, 60, 1000),    # diverges
                      ('gop-pt-99', CONVERTED, 4, 1000),        # tint over its limit
+                     ('gfill-0', CONVERTED, 55, 244),          # a band where there must be none
                      ('gmode-normal', STYLE_LEFT, 0, 0),       # stroke still on the group
                      ('gmode-normal', REFUSED, 0, 0),          # not converted
                      ('ref-inside', CONVERTED, 0, 0)]:         # converted instead of refused

@@ -20,6 +20,8 @@ from PIL import Image
 # Highest difference allowed per case; Photoshop stores 75% as 74.9%, which gets the ring.
 TINT = {'gop-pt-99': 3, 'gop-nrm-99': 3, 'gfill-99': 3,
         't-gop-pt-99': 3, 't-gfill-99': 3, 't-gop-pt-80': 35, 't-gfill-80': 35}
+# Cases with no edge band to excuse: at 0% fill the pasted style leaves the right shape by itself.
+NO_BAND = {'gmode-passthrough', 'gmode-normal', 'gfill-0', 'gfill-0-nrm-op50'}
 
 def load(p):
     a = np.asarray(Image.open(p).convert('RGBA')).astype(np.int32)
@@ -57,7 +59,7 @@ def main(folder):
             v = 'REFUSED ok' if (refused and px == 0) else ('UNEXPECTED (' + ('converted' if converted else 'touched') + ')')
         elif converted:
             fx_gone = m and m.group(3) == 'false'
-            v = ('EXACT' if px == 0 else ('EDGE' if (px is not None and px <= 400) else ('TINT' if mx is not None and mx <= TINT.get(name, -1) else 'DIVERGES'))) + ('' if fx_gone else ' +STYLE-LEFT')
+            v = ('EXACT' if px == 0 else ('EDGE' if (px is not None and px <= 400 and name not in NO_BAND) else ('TINT' if mx is not None and mx <= TINT.get(name, -1) else 'DIVERGES'))) + ('' if fx_gone else ' +STYLE-LEFT')
         else:
             v = 'NOT CONVERTED: ' + next((l.strip() for l in lines if 'refused' in l or 'ERR' in l), '?')[:70]
         ok = v in ('EXACT', 'EDGE', 'TINT', 'REFUSED ok'); bad += not ok
