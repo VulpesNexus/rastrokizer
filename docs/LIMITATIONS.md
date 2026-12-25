@@ -1,6 +1,6 @@
 # Known limitations
 
-This lists everything that Rastrokizer is known not to reproduce exactly, and says where each difference or refusal comes from. The differences were measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, for version 1.0.1 in Photoshop 27.11.2 and 28.0.1. The gradient ramp, the transparency-shapes flag, and refused input, such as live text, were measured only for version 1.0.0, in Photoshop 27.9.1.
+This lists everything that Rastrokizer is known not to reproduce exactly, and says where each difference or refusal comes from. The differences were measured on premultiplied pixels against Photoshop's own live render, on 256 px fixtures over an opaque backdrop, for version 1.0.1 in Photoshop 27.11.2 and 28.0.1. Refused input, such as live text, and the gradient ramp that differed by 54/255 were measured only for version 1.0.0, in Photoshop 27.9.1.
 
 ## The antialiased edge band
 
@@ -34,11 +34,11 @@ For Pass Through and Normal groups, yes. Computed from the exported test images,
 - Knockout: the same band, at most 55/255.
 - A stroke below 100 % opacity: the same band, at most about 55/255.
 - Pass Through or Normal groups between 75 % and 100 % opacity or fill: no band, but a tint of the stroke color over the whole content, *v* × (1 − *v*) of the difference between the stroke and the backdrop, where *v* is the opacity times the fill. That was at most 3/255 at 99 % and 35/255 at 80 % in the tests.
-- Content that is partial-alpha *everywhere* (a gradient ramp): the join condition fails across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255. A 55 %-opacity child in a Pass Through group at 100 % measured 0 px.
+- Content that is partial-alpha *everywhere* (a gradient ramp): the join condition can fail across the whole silhouette rather than on a line, so the band spreads into an area, at most about 54/255 for one ramp with version 1.0.0. With 1.0.1, a square that fades from opaque to clear and a circle with a soft edge measured 0 px in a Pass Through group at 100 %, and so did a 55 %-opacity child.
 
 ## Changing the depth or color mode afterward
 
-The converted stroke is made of pixels. When the document changes its depth or color mode after the conversion, Photoshop converts these pixels like any others, but apparently draws a live stroke anew from its own color. In a Lab document, the two then differ slightly in color: by at most 10/255 from 16 to 8 bit, and by at most 7/255 from Lab to RGB in the tests. It is mainly the live stroke whose color changes. A group that Photoshop's own *Merge Group* had turned into pixels ended up in the same color as the converted stroke. From RGB to CMYK, the difference was at most 2/255. Changing the color mode or depth of a CMYK document afterward was not tested.
+The converted stroke is made of pixels. When the document changes its depth or color mode after the conversion, Photoshop converts these pixels like any others, but apparently draws a live stroke anew from its own color. In a Lab document, the two then differ slightly in color: by at most 10/255 from 16 to 8 bit, and by at most 7/255 from Lab to RGB in the tests. It is mainly the live stroke whose color changes. A group that Photoshop's own *Merge Group* had turned into pixels ended up in the same color as the converted stroke. From RGB to CMYK, from CMYK to RGB, and from 16 to 8 bit in CMYK, the difference was at most 2/255.
 
 ## Refusals
 
@@ -52,7 +52,10 @@ Rastrokizer refuses the cases below with a dialog rather than convert them wrong
 | Any other effect in the style | The construction is proven only for a lone outside stroke; other effects were not verified to survive it. | Remove the other effects first. |
 | Masked or clipped groups | Out of the verified scope; the mask and clip interactions with the separated layer were not proven safe. | — |
 
-**Not detected:** a group with *Transparency Shapes Layer* switched off (*Layer Style > Blending Options*). The flag changes where Photoshop inserts the effect in its compositing graph and makes the outside stroke vanish, so there is nothing to move, but the script still converts the group: the new layer holds no visible stroke, and the content's edge changes by up to 55/255. Leave such a group alone.
+**Not detected:** two settings in *Layer Style > Blending Options*. The script converts such a group and keeps the setting, but the picture changes. Leave these groups alone.
+
+- ***Blend If* with the *Underlying Layer* sliders.** After the conversion, the new layer lies between the group and the backdrop, so the sliders test the color of the stroke instead of the backdrop, and the new layer has no *Blend If* of its own. Where the live group was hidden over the light half of the backdrop, the converted one showed its stroke, and at 100 % opacity its content as well: up to 220/255 in the tests. The *This Layer* sliders are not concerned.
+- ***Transparency Shapes Layer* switched off.** The flag changes where Photoshop inserts the effect in its compositing graph and makes the outside stroke vanish, so there is nothing to move, but the script still converts the group: the new layer holds no visible stroke, and the content's edge changes by up to 55/255.
 
 The text, gradient, pattern, and Inside refusals are conservative on purpose: rather than emit a result that is close but wrong, the script declines and points at the route to try instead.
 
@@ -61,7 +64,7 @@ The text, gradient, pattern, and Inside refusals are conservative on purpose: ra
 Several things an earlier audit recorded as limits were re-examined and are reproduced faithfully, so they are deliberately absent from the list above:
 
 - **Knockout** (Shallow and Deep) is preserved on the group, edge-band only.
-- **Blend If** is preserved on the group. This was last tested for version 1.0.0, in Photoshop 27.9.1: once the stroke was removed, the group rendered like one that had never had a stroke. How a group whose Blend If hides part of its content looks over the new stroke layer was not measured.
-- The group's **opacity and fill** are preserved with no reset. So is the **transparency-shapes flag**, which was also last tested for version 1.0.0, although a group with it off does not convert exactly (see above).
+- **Blend If** is preserved on the group. Where its *This Layer* sliders hide part of the content, the converted picture matches at 100 % opacity and shows the usual edge band at 50 %. The *Underlying Layer* sliders are a limit (see above).
+- The group's **opacity and fill** are preserved with no reset. So is the **transparency-shapes flag**, although a group with it off does not convert exactly (see above).
 
 The conversion removes only the stroke and disturbs nothing else, so every other blending option rides along untouched. See [HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the mechanism.
