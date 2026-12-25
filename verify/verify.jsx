@@ -11,7 +11,7 @@
  * configuration the relaxed guard now accepts, plus the refusal envelope and the round-2
  * fidelity set.  Every case: build live, export; build again, convert (or record refusal),
  * describe structure, export.  Graded offline (grade.py).  Throwaway docs only.
- * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'k' | 'k2' | 'refuse').  ES3. */
+ * Injected: OUTDIR, FIXFILE, BATCH ('a' | 'b' | 'c' | 'k' | 'k2' | 'refuse').  ES3. */
 (function () {
 //@OUTDIR@
 //@FIXFILE@
@@ -19,7 +19,10 @@
 var LOG=[]; function note(t){LOG.push(String(t));}
 function cid(s){return charIDToTypeID(s);} function sid(s){return stringIDToTypeID(s);} function t2s(t){try{return typeIDToStringID(t);}catch(e){return String(t);}}
 var W=256,H=256,C0=96,C1=160; var MINE=[];
-function newDoc(name,c){var mode=c.mode==='cmyk'?NewDocumentMode.CMYK:c.mode==='lab'?NewDocumentMode.LAB:c.gray?NewDocumentMode.GRAYSCALE:NewDocumentMode.RGB;var depth=c.depth===16?BitsPerChannelType.SIXTEEN:c.depth===32?BitsPerChannelType.THIRTYTWO:BitsPerChannelType.EIGHT;var d=app.documents.add(W,H,c.res||72,name,mode,DocumentFill.TRANSPARENT,1.0,depth);MINE.push({doc:d,id:d.id});return d;}
+// ExtendScript reads a chain of ?: from the left, so that 'cmyk' once gave a grayscale document and 16 bit gave 32.
+// A table cannot do that, and the new document is checked as well.
+var MODES={rgb:'RGB',gray:'GRAYSCALE',cmyk:'CMYK',lab:'LAB'},DEPTHS={8:'EIGHT',16:'SIXTEEN',32:'THIRTYTWO'};
+function newDoc(name,c){var mode=MODES[c.gray?'gray':(c.mode||'rgb')],depth=BitsPerChannelType[DEPTHS[c.depth||8]];var d=app.documents.add(c.w||W,c.w||H,c.res||72,name,NewDocumentMode[mode],DocumentFill.TRANSPARENT,1.0,depth);MINE.push({doc:d,id:d.id});if(d.mode!==DocumentMode[mode]||d.bitsPerChannel!==depth){throw new Error('the test document is '+d.mode+', '+d.bitsPerChannel);}return d;}
 function closeMine(){while(MINE.length){var e=MINE.pop();try{app.activeDocument=e.doc;if(app.activeDocument.id===e.id)app.activeDocument.close(SaveOptions.DONOTSAVECHANGES);}catch(x){}}}
 function rgb(r,g,b){var d=new ActionDescriptor();d.putDouble(cid('Rd  '),r);d.putDouble(cid('Grn '),g);d.putDouble(cid('Bl  '),b);return d;}
 function targetRef(){var r=new ActionReference();r.putEnumerated(cid('Lyr '),cid('Ordn'),cid('Trgt'));return r;}
@@ -43,7 +46,7 @@ function applyStyle(doc,group,c){
 }
 function build(c,tag){
     var doc=newDoc('v2-'+c.name+'-'+tag,c);
-    var bd=null; if(c.backdrop!==false){bd=doc.artLayers[0];bd.name='backdrop';fillShape(doc,bd,'Rctn',0,0,W,H,c.gray?[128,128,128]:[40,160,220],false);}
+    var bd=null; if(c.backdrop!==false){bd=doc.artLayers[0];bd.name='backdrop';fillShape(doc,bd,'Rctn',0,0,c.w||W,c.w||H,c.gray?[128,128,128]:[40,160,220],false);}
     var art=c.backdrop!==false?doc.artLayers.add():doc.artLayers[0]; art.name='content';
     var black=[0,0,0];
     if(c.silhouette==='rect'){fillShape(doc,art,'Rctn',C0,C0,C1,C1,black,false);}
@@ -66,7 +69,8 @@ function readFill(doc,layer){doc.activeLayer=layer;var L=executeActionGet(target
 // effects container left by the non-destructive removal is not a stroke and reads false here.
 function hasStroke(doc,layer){doc.activeLayer=layer;var L=executeActionGet(targetRef());if(!L.hasKey(sid('layerEffects')))return false;var fx=L.getObjectValue(sid('layerEffects'));function on(o){return !(o.hasKey(sid('present'))&&!o.getBoolean(sid('present')))&&!(o.hasKey(sid('enabled'))&&!o.getBoolean(sid('enabled')));}if(fx.hasKey(cid('FrFX'))&&on(fx.getObjectValue(cid('FrFX'))))return true;if(fx.hasKey(sid('frameFXMulti'))){var li=fx.getList(sid('frameFXMulti'));for(var j=0;j<li.count;j++){if(on(li.getObjectValue(j)))return true;}}return false;}
 function describeTree(doc,layers,prefix){for(var i=0;i<layers.length;i++){var l=layers[i];var isG=l.typename==='LayerSet';var fx=hasStroke(doc,l);note(prefix+(isG?'group "':'layer "')+l.name+'" blend='+String(l.blendMode).replace('BlendMode.','')+' opacity='+Math.round(l.opacity*10)/10+(isG?' fill='+readFill(doc,l):'')+' bounds='+boundsOf(l)+' effects='+fx);if(isG)describeTree(doc,l.layers,prefix+'  ');}}
-function savePng(doc,name){app.activeDocument=doc;if(doc.bitsPerChannel!==BitsPerChannelType.EIGHT){doc.bitsPerChannel=BitsPerChannelType.EIGHT;}doc.saveAs(new File(OUTDIR+'/'+name+'.png'),new PNGSaveOptions(),true,Extension.LOWERCASE);}
+// PNG holds neither CMYK nor Lab, so those are merged and changed to RGB first, the live and the converted one alike.
+function savePng(doc,name){app.activeDocument=doc;if(doc.mode===DocumentMode.CMYK||doc.mode===DocumentMode.LAB){doc.mergeVisibleLayers();doc.changeMode(ChangeMode.RGB);}if(doc.bitsPerChannel!==BitsPerChannelType.EIGHT){doc.bitsPerChannel=BitsPerChannelType.EIGHT;}doc.saveAs(new File(OUTDIR+'/'+name+'.png'),new PNGSaveOptions(),true,Extension.LOWERCASE);}
 
 // Run a copy of the script whose last step throws, through its real run(): the group must come
 // back with its stroke, and no other layer may be left.  The copy keeps its messages in SAID
@@ -110,6 +114,11 @@ if(BATCH==='a'){
     add({name:'r2-cmyk16',mode:'cmyk',depth:16,backdrop:false});
     add({name:'r2-gray16',gray:true,depth:16,res:600,size:4.5,backdrop:false});
     add({name:'r2-nobackdrop-baseline',backdrop:false});
+} else if(BATCH==='c'){
+    // color modes, depths, and the largest stroke
+    var CM=[['rgb',16],['rgb',32],['gray',8],['gray',16],['gray',32],['cmyk',8],['cmyk',16],['lab',8],['lab',16]];
+    for(var m=0;m<CM.length;m++){add({name:'c-'+CM[m][0]+CM[m][1],gray:CM[m][0]==='gray',mode:CM[m][0],depth:CM[m][1]});}
+    add({name:'c-size-250',size:250,w:640});
 } else if(BATCH==='k'){
     add({name:'knock-shallow',groupMode:'NORMAL',groupFill:0,knockout:'shallow'});
     add({name:'knock-deep',groupMode:'NORMAL',groupFill:0,knockout:'deep'});

@@ -8,7 +8,7 @@
 # <https://www.gnu.org/licenses/>, for the full text.
 
 param(
-    [string]$Batch = 'refuse',      # a | b | k | k2 | refuse
+    [string]$Batch = 'refuse',      # a | b | c | k | k2 | refuse
     [string]$OutRoot = (Join-Path $PSScriptRoot 'out')
 )
 # Sends verify.jsx to the running Photoshop over COM, one job per call. It creates and

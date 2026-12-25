@@ -29,7 +29,7 @@ Measured against Photoshop's live render (premultiplied, 256 px fixtures, Photos
 
 ## Verifying
 
-*verify/verify.jsx* builds each case twice, exports the live render and the converted render, and *verify/grade.py* compares them and checks the group's structure. Run it with *verify/run.ps1* from a PowerShell prompt while one version of Photoshop is open with no documents you care about; it only ever touches documents it creates. It needs Python with NumPy and Pillow on the *PATH*. *verify/run.ps1 -Batch a* covers the group modes, opacity, fill, and knockout, *-Batch b* the content types and the stroke's modes, opacity, and sizes, and *-Batch refuse* (the default) the refusals. The run exits with code 1 if a case fails or the report is incomplete. *verify/test_grade.py* tests the grader itself and does not need Photoshop.
+*verify/verify.jsx* builds each case twice, exports the live render and the converted render, and *verify/grade.py* compares them and checks the group's structure. Run it with *verify/run.ps1* from a PowerShell prompt while one version of Photoshop is open with no documents you care about; it only ever touches documents it creates. It needs Python with NumPy and Pillow on the *PATH*. *verify/run.ps1 -Batch a* covers the group modes, opacity, fill, and knockout, *-Batch b* the content types and the stroke's modes, opacity, and sizes, *-Batch c* the color modes, the depths, and a 250 px stroke, and *-Batch refuse* (the default) the refusals. The run exits with code 1 if a case fails or the report is incomplete. *verify/test_grade.py* tests the grader itself and does not need Photoshop.
 
 ## Documentation
 
